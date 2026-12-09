@@ -9,6 +9,7 @@ import { type Artwork, type CameraMotion, type GalleryControls, type Vector3Tupl
 
 type GalleryRoomProps = {
  artworks: Artwork[];
+ lowPower: boolean;
  selected: number | null;
  editing: boolean;
  controls: RefObject<GalleryControls | null>;
@@ -115,7 +116,7 @@ function CoveCeiling() {
 }
 
 /** Ceiling-mounted spotlight and fixture aimed at one artwork. */
-function ArtworkSpotlight({ artwork }: { artwork: Artwork }) {
+function ArtworkSpotlight({ artwork, lowPower }: { artwork: Artwork; lowPower: boolean }) {
  const { source: lightPosition, target: targetPoint } = getArtworkLightRig(artwork);
  const target = useMemo(() => new Object3D(), []);
 
@@ -134,12 +135,12 @@ function ArtworkSpotlight({ artwork }: { artwork: Artwork }) {
    <mesh position={[lightPosition.x, 4.235, lightPosition.z]} rotation={[-Math.PI / 2, 0, 0]}>
     <circleGeometry args={[.05, 20]} /><meshBasicMaterial color="#fff0d5" toneMapped={false} />
    </mesh>
-   {/* Soft volumetric cone makes the raking artwork beam visible before it reaches the wall. */}
-   <LightBeam from={lightPosition} to={targetPoint} color="#FFE4B5" angle={.2} opacity={.05} />
-   <spotLight
+   {/* Mobile keeps the baked shader scallop and fixture but skips costly light passes. */}
+   {!lowPower && <LightBeam from={lightPosition} to={targetPoint} color="#FFE4B5" angle={.2} opacity={.05} />}
+   {!lowPower && <spotLight
     position={lightPosition} target={target} angle={.45} penumbra={.85} intensity={4}
     distance={8} decay={1.5} color="#FFE4B5" castShadow={false}
-   />
+   />}
   </>
  );
 }
@@ -147,6 +148,7 @@ function ArtworkSpotlight({ artwork }: { artwork: Artwork }) {
 /** Full gallery architecture, floor material, lighting, art, and navigation controls. */
 export function GalleryRoom({
  artworks,
+ lowPower,
  selected,
  editing,
  controls,
@@ -177,8 +179,8 @@ export function GalleryRoom({
    <fog attach="fog" args={['#F4F1EA', 40, 90]} />
 
    {/* Restrained neutral fill lets the artwork spotlights define the darker gallery mood. */}
-   <hemisphereLight args={['#fffaf0', '#77736b', .12]} />
-   <ambientLight intensity={.12} />
+   <hemisphereLight args={['#fffaf0', '#77736b', lowPower ? .2 : .12]} />
+   <ambientLight intensity={lowPower ? .2 : .12} />
    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow onPointerDown={onFloorPointerDown} onPointerUp={onFloorPointerUp}>
     <planeGeometry args={[12, 18]} />
     <meshStandardMaterial map={oak.colorMap} color={0xffffff} roughness={.55} roughnessMap={oak.roughnessMap} metalness={.05} />
@@ -234,16 +236,16 @@ export function GalleryRoom({
       selected={selected === artwork.id}
       onSelect={() => onSelect(artwork)}
      />
-     <ArtworkSpotlight artwork={artwork} />
+     <ArtworkSpotlight artwork={artwork} lowPower={lowPower} />
     </group>
    ))}
 
    {/* Contact shadow pass anchors benches, wall feet, and partitions to the floor. */}
-  <ContactShadows position={[0, .02, 0]} scale={20} opacity={.28} blur={2.8} far={3.2} resolution={512} frames={1} color="#493727" />
+  {!lowPower && <ContactShadows position={[0, .02, 0]} scale={20} opacity={.28} blur={2.8} far={3.2} resolution={512} frames={1} color="#493727" />}
 
    {/* Environment reflections and separated drag-look controls. */}
    <CameraMotionRig controls={controls} motion={motion} />
-   <Environment preset="apartment" environmentIntensity={.12} />
+   {!lowPower && <Environment preset="apartment" environmentIntensity={.12} />}
    <OrbitControls
     ref={controls} makeDefault target={HERO_SIGHTLINE} minDistance={1.2} maxDistance={14}
     maxPolarAngle={MathUtils.degToRad(115)} minPolarAngle={MathUtils.degToRad(65)}

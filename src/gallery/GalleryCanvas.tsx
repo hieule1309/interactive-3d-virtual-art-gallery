@@ -31,10 +31,18 @@ export function GalleryCanvas({
  onSelectArtwork,
  onWalk,
 }: GalleryCanvasProps) {
+ // Phones with touch input use a reduced rendering budget; high DPR and
+ // post-processing are particularly expensive on mid-range mobile GPUs.
+ const lowPower = typeof window !== 'undefined' && (
+  window.matchMedia('(pointer: coarse)').matches ||
+  (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 6) ||
+  ('deviceMemory' in navigator && (navigator as Navigator & { deviceMemory?: number }).deviceMemory! <= 4)
+ );
+
  return (
   <Canvas
-   dpr={[1, 1.5]}
-   shadows
+   dpr={lowPower ? 0.8 : [1, 1.5]}
+   shadows={!lowPower}
    gl={{
     antialias: false,
     powerPreference: 'high-performance',
@@ -42,7 +50,7 @@ export function GalleryCanvas({
     toneMappingExposure: .95,
    }}
    onCreated={({ gl }) => {
-    gl.shadowMap.enabled = true;
+    gl.shadowMap.enabled = !lowPower;
     gl.shadowMap.type = PCFSoftShadowMap;
    }}
    camera={{ position: [0, 1.65, 7.7], fov: 48 }}
@@ -50,6 +58,7 @@ export function GalleryCanvas({
    <Suspense fallback={null}>
     <GalleryRoom
      artworks={artworks}
+     lowPower={lowPower}
      selected={selected}
      editing={editing}
      controls={controls}
@@ -60,10 +69,10 @@ export function GalleryCanvas({
     />
     {modelUrl && <GalleryModel url={modelUrl} />}
    </Suspense>
-   <EffectComposer multisampling={0}>
+   {!lowPower && <EffectComposer multisampling={0}>
     <Bloom luminanceThreshold={.9} intensity={.15} mipmapBlur />
     <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-   </EffectComposer>
+   </EffectComposer>}
   </Canvas>
  );
 }
